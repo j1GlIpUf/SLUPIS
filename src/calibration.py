@@ -1,4 +1,5 @@
 """Исторические параметры на конец 10 декабря 2021 года."""
+
 from pathlib import Path
 
 import numpy as np
@@ -21,8 +22,13 @@ def observations(name, directory):
     if name != "usd_rub" and (raw.available <= raw.date).any():
         raise ValueError(f"Проверьте лаг публикации ставки {name}.")
     data = raw.set_index("date").value.sort_index()
-    if (data.empty or data.index.has_duplicates or not np.isfinite(data).all()
-            or (data < 0).any() or (name == "usd_rub" and (data == 0).any())):
+    if (
+        data.empty
+        or data.index.has_duplicates
+        or not np.isfinite(data).all()
+        or (data < 0).any()
+        or (name == "usd_rub" and (data == 0).any())
+    ):
         raise ValueError(f"Проверьте даты, пропуски и значения в {name}.")
     return data.rename(name) if name == "usd_rub" else data.rename(name) / 100
 
@@ -49,12 +55,26 @@ def fit_cir(series, dt):
         method = "WLS с фиксированной средней"
     innovations = np.full(len(dt), np.nan)
     innovations[mask] = (change[mask] - kappa * (theta - rate[mask]) * dt[mask]) / scale
-    sigma = np.sqrt(np.sum(innovations[mask]**2) / (mask.sum() - (2 if method == "WLS" else 1)))
-    return dict(kappa=kappa, theta=theta, sigma=sigma, method=method), innovations
+    sigma = np.sqrt(np.sum(innovations[mask] ** 2) / (mask.sum() - (2 if method == "WLS" else 1)))
+    return {"kappa": kappa, "theta": theta, "sigma": sigma, "method": method}, innovations
+
+
+def fx_shocks(panel, dt):
+    returns = panel.log_return.to_numpy()[1:]
+    drift = returns.sum() / dt.sum()
+    return (returns - drift * dt) / np.sqrt(dt)
+
+
+def shock_correlation(shock_ru, shock_us, shock_fx):
+    shocks = np.column_stack((shock_ru, shock_us, shock_fx))
+    shocks = shocks[np.isfinite(shocks).all(axis=1)]
+    corr = np.corrcoef(shocks, rowvar=False)
+    correlation_factor(corr)
+    return corr
 
 
 def historical(directory=DATA):
-    """Панель общих дат и параметры. Начальные значения берём по каждому ряду отдельно."""
+    """Панель общих дат и параметры. Начальные значения берем по каждому ряду отдельно."""
     ru, us, fx = [observations(name, directory) for name in ("ruonia", "sofr", "usd_rub")]
     panel = pd.concat([ru, us, fx], axis=1, join="inner").sort_index()
     if len(panel) < 5 or fx.index[-1] != pd.Timestamp(AS_OF):
@@ -64,16 +84,11 @@ def historical(directory=DATA):
     dt = panel.dt.to_numpy()[1:]
     rub, shock_ru = fit_cir(panel.ruonia, dt)
     usd, shock_us = fit_cir(panel.sofr, dt)
-    returns = panel.log_return.to_numpy()[1:]
-    drift = returns.sum() / dt.sum()
-    shock_fx = (returns - drift * dt) / np.sqrt(dt)
+    shock_fx = fx_shocks(panel, dt)
     vol = np.sqrt(np.sum(shock_fx**2) / (len(dt) - 1))
-    shocks = np.column_stack((shock_ru, shock_us, shock_fx))
-    shocks = shocks[np.isfinite(shocks).all(axis=1)]
-    corr = np.corrcoef(shocks, rowvar=False)
-    correlation_factor(corr)
+    corr = shock_correlation(shock_ru, shock_us, shock_fx)
     rub["r0"], usd["r0"] = ru.iloc[-1], us.iloc[-1]
-    return panel, dict(rub=rub, usd=usd, spot=fx.iloc[-1], fx_vol=vol, corr=corr, as_of=AS_OF)
+    return panel, {"rub": rub, "usd": usd, "spot": fx.iloc[-1], "fx_vol": vol, "corr": corr, "as_of": AS_OF}
 
 
 if __name__ == "__main__":
