@@ -49,3 +49,14 @@ def model_plot(prices):
     ax.errorbar(m.delta, m.model, xerr=m.high - m.delta, fmt="o", capsize=5, color="#0e637b")
     ax.set(xlabel="Разница с базовой ценой, ₽", title="Парные 95%-е интервалы")
     return fig
+
+
+def rolling_variance_plot(rolling, params):
+    fig, ax = plt.subplots(figsize=(9, 3.5), layout="constrained")
+    ax.plot(rolling.date, rolling.variance, color="#155e75", label="Скользящая оценка")
+    ax.axhline(params["theta"], color="#9a3412", linestyle="--", label=r"Уровень $\theta_v$ по SMM")
+    ax.scatter(rolling.date.iloc[-1], params["v0"], color="#9a3412", zorder=3, label=r"Начальное $v_0$ сделки")
+    ax.set(ylabel="Годовая дисперсия", xlabel="Дата наблюдения", title="USD/RUB · окно из 30 доходностей")
+    ax.grid(alpha=0.2)
+    ax.legend()
+    return fig

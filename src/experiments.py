@@ -9,9 +9,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from .alternatives import compare_models, models
+from .alternatives import calibrated_models, compare_models
 from .calibration import AS_OF, historical
-from .plots import counts_plot, history_plot, paths_plot
+from .plots import counts_plot, history_plot, paths_plot, rolling_variance_plot
 from .pricing import estimate, path_values, price_range_accrual, summarize
 from .simulation import demo_params
 
@@ -100,13 +100,14 @@ def run(mode):
     panel, params = load_inputs(mode)
     out = ROOT / "results" / mode
     out.mkdir(parents=True, exist_ok=True)
-    cases = models(panel, params) if panel is not None else None
-    tables = experiments(params, mode, cases)
+    cases, diagnostics = calibrated_models(panel, params) if panel is not None else (None, {})
+    tables = {**experiments(params, mode, cases), **diagnostics}
     for name, table in tables.items():
         table.to_csv(out / (name + ".csv"), index=False)
     charts = {"paths": paths_plot(params, SEED), "counts": counts_plot(tables["counts"])}
     if panel is not None:
         charts["history"] = history_plot(panel)
+        charts["heston_rolling"] = rolling_variance_plot(tables["heston_rolling"], cases["Heston SMM"]["variance"])
     for name, fig in charts.items():
         fig.savefig(out / f"{name}.png", dpi=150)
         plt.close(fig)
@@ -119,4 +120,6 @@ if __name__ == "__main__":
     mode = parser.parse_args().mode
     print("Историческая калибровка" if mode == "historical" else "Демонстрационный расчет")
     for name, table in run(mode).items():
+        if name == "heston_rolling":
+            table = table.iloc[[0, -1]]
         print(name, table.to_string(index=False), sep="\n")

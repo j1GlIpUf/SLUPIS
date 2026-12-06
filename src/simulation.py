@@ -24,6 +24,16 @@ def cir_step(state, rate, params, dt, dw):
     return state + params["kappa"] * (params["theta"] - rate) * dt + params["sigma"] * np.sqrt(rate) * dw
 
 
+def heston_step(state, params, dt, dw_fx, dw_independent, drift):
+    """Шаг дисперсии и логарифма курса с коэффициентами в начале шага."""
+    positive = np.maximum(state, 0)
+    vol = np.sqrt(positive)
+    rho = params["rho"]
+    dw_v = rho * dw_fx + np.sqrt(1 - rho**2) * dw_independent
+    next_state = cir_step(state, positive, params, dt, dw_v)
+    return next_state, (drift - 0.5 * vol**2) * dt + vol * dw_fx
+
+
 def validate_model(p):
     for currency in ("rub", "usd"):
         values = [p[currency][key] for key in ("r0", "theta", "kappa", "sigma")]
@@ -37,12 +47,8 @@ def validate_model(p):
         raise ValueError("Неизвестная модель")
     if model == "Heston":
         h = p["variance"]
-        rho = h["rho"]
-        if (
-            not np.isfinite([rho, h["sigma"], h["kappa"], h["theta"]]).all()
-            or abs(rho) > 1
-            or min(h["sigma"], h["kappa"], h["theta"]) < 0
-        ):
+        nonnegative = [h["sigma"], h["kappa"], h["theta"], h.get("v0", p["fx_vol"] ** 2)]
+        if not np.isfinite([h["rho"], *nonnegative]).all() or abs(h["rho"]) > 1 or min(nonnegative) < 0:
             raise ValueError("Проверьте параметры дисперсии")
     return model
 
@@ -73,8 +79,7 @@ def simulate_daily(model_params, n_paths, days, steps_per_day=1, seed=42, fine_s
     vol = p["fx_vol"]
     if model == "Heston":
         h = p["variance"]
-        rho = h["rho"]
-        v = np.full(n_paths, vol**2)
+        v = np.full(n_paths, h.get("v0", vol**2))
         extra = np.random.default_rng(np.random.SeedSequence(seed).spawn(1)[0])
     if model == "Hull-White":
         shifts = iter(hw_shifts(p, days * steps_per_day, dt))
@@ -89,12 +94,11 @@ def simulate_daily(model_params, n_paths, days, steps_per_day=1, seed=42, fine_s
             dw = (independent @ factor.T) * noise_scale
             integral += rub * dt
             if model == "Heston":
-                positive = np.maximum(v, 0)
-                vol = np.sqrt(positive)
                 z = extra.standard_normal((group, n_paths)).sum(axis=0) * noise_scale
-                dv = rho * dw[:, 2] + np.sqrt(1 - rho**2) * z
-                v = cir_step(v, positive, h, dt, dv)
-            spot = spot * np.exp((rub - usd - 0.5 * vol**2) * dt + vol * dw[:, 2])
+                v, log_step = heston_step(v, h, dt, dw[:, 2], z, rub - usd)
+            else:
+                log_step = (rub - usd - 0.5 * vol**2) * dt + vol * dw[:, 2]
+            spot = spot * np.exp(log_step)
             if model == "Hull-White":
                 x = (1 - p["rub"]["kappa"] * dt) * x + p["rub"]["sigma"] * dw[:, 0]
                 rub = x + next(shifts)

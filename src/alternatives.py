@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 
 from .calibration import DATA, fit_cir, fx_shocks, shock_correlation
+from .heston import fit_heston
 from .pricing import estimate, path_values
 from .simulation import simulate_daily
 
@@ -21,6 +22,10 @@ def fit_ou(series, dt):
 
 
 def models(panel, base):
+    return calibrated_models(panel, base)[0]
+
+
+def calibrated_models(panel, base):
     dt = panel.dt.to_numpy()[1:]
     fx = fx_shocks(panel, dt)
     result = {"CIR": base}
@@ -43,7 +48,9 @@ def models(panel, base):
     result["Heston"] = dict(
         base, model="Heston", variance={"theta": base["fx_vol"] ** 2, "kappa": 4.0, "sigma": 0.20, "rho": 0.35}
     )
-    return result
+    variance, diagnostics = fit_heston(dict(result["Heston"]["variance"], v0=base["fx_vol"] ** 2))
+    result["Heston SMM"] = dict(result["Heston"], variance=variance)
+    return result, diagnostics
 
 
 def paired(values, reference):
@@ -81,15 +88,21 @@ def compare_models(cases, contract, seed, n=50000, grid_n=10000, baseline=None):
             grid.append(dict(model=name, days=1 / step, reference=0.25, **paired(pv(p, grid_n, step, 4), fine)))
 
     hw, h = cases["Hull-White"], cases["Heston"]
-    grid.append(
-        dict(model="Heston", days=0.25, reference=0.125, **paired(pv(h, grid_n, 4, 8), pv(h, grid_n, 8, 8)))
-    )
+    for name, p in cases.items():
+        if p.get("model") == "Heston":
+            diff = paired(pv(p, grid_n, 4, 8), pv(p, grid_n, 8, 8))
+            grid.append(dict(model=name, days=0.25, reference=0.125, **diff))
     variants = {"Квадратичная кривая": dict(hw, curve=(*hw["curve"][:2], 2))}
     for key, val in [("sigma", 0.10), ("sigma", 0.30), ("rho", 0.0), ("rho", -0.35)]:
         variants[f"{key} = {val}"] = dict(h, variance={**h["variance"], key: val})
     for label, p in variants.items():
         v = pv(p)
         scenarios.append(dict(model=p["model"], scenario=label, price=v.mean(), **paired(v, values[p["model"]])))
+    if "Heston SMM" in values:
+        v = values["Heston SMM"]
+        scenarios.append(
+            dict(model="Heston", scenario="Историческая калибровка SMM", price=v.mean(), **paired(v, values["Heston"]))
+        )
 
     days = (pd.Timestamp(contract[4]) - pd.Timestamp(contract[3])).days
     negative = np.zeros(n, dtype=bool)
