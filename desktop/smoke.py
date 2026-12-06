@@ -47,6 +47,11 @@ def run(app, window, output):
                 assert window.comparison.prices.rowCount() == 5
                 assert window.comparison.differences.rowCount() == 10
                 window.switch_section(3)
+                rho = next(i for i in range(window.experiments.field.count())
+                           if tuple(window.experiments.field.itemData(i)) == ("variance", "rho"))
+                window.experiments.field.setCurrentIndex(rho)
+                _, values, _ = window.experiments.request()
+                assert len(values) == 3 and all(-1 <= value <= 1 for value in values)
                 window.experiments.field.setCurrentIndex(1)
                 window.experiments.values.setPlainText("1; 2; 4")
                 window.run_experiment()

@@ -441,7 +441,10 @@ class Experiments(QWidget):
                 description = "Зависимость цены от выбранной корреляции. Остальные элементы матрицы фиксированы."
             else:
                 value = params[field[0]][field[1]] if len(field) == 2 else params[field[0]]
-                example = "; ".join(number(v, 7) for v in (0.7 * value, value, 1.3 * value))
+                candidates = (0.7 * value, value, 1.3 * value)
+                if tuple(field) == ("variance", "rho"):
+                    candidates = (max(-1, value - 0.15), value, min(1, value + 0.15))
+                example = "; ".join(number(v, 7) for v in sorted(set(candidates)))
                 description = field_info(field)[1]
         self.description.setText(description)
         self.values.setPlainText(example)
