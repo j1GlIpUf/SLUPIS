@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 from .calibration import DATA, fit_cir, fx_shocks, shock_correlation
-from .heston import fit_heston
+from .heston import PARAMETERS, fit_heston
 from .pricing import estimate, path_values
 from .simulation import simulate_daily
 
@@ -25,7 +25,8 @@ def models(panel, base):
     return calibrated_models(panel, base)[0]
 
 
-def calibrated_models(panel, base):
+def calibrated_models(panel, base, *, heston_diagnostics=None):
+    """Использует сохраненную диагностику SMM, если она передана вызывающим кодом."""
     dt = panel.dt.to_numpy()[1:]
     fx = fx_shocks(panel, dt)
     result = {"CIR": base}
@@ -48,7 +49,12 @@ def calibrated_models(panel, base):
     result["Heston"] = dict(
         base, model="Heston", variance={"theta": base["fx_vol"] ** 2, "kappa": 4.0, "sigma": 0.20, "rho": 0.35}
     )
-    variance, diagnostics = fit_heston(dict(result["Heston"]["variance"], v0=base["fx_vol"] ** 2))
+    if heston_diagnostics is None:
+        variance, diagnostics = fit_heston(dict(result["Heston"]["variance"], v0=base["fx_vol"] ** 2))
+    else:
+        diagnostics = heston_diagnostics
+        rows = diagnostics["heston_parameters"].set_index("model")
+        variance = rows.loc["Heston SMM", [*PARAMETERS, "v0"]].to_dict()
     result["Heston SMM"] = dict(result["Heston"], variance=variance)
     return result, diagnostics
 

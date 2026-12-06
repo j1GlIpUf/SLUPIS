@@ -5,3 +5,7 @@ __pycache__/
 .ruff_cache/
 .DS_Store
 results/demo/
+
+.venv-build/
+build/
+dist/

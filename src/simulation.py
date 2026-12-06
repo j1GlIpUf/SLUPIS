@@ -53,11 +53,14 @@ def validate_model(p):
     return model
 
 
-def simulate_daily(model_params, n_paths, days, steps_per_day=1, seed=42, fine_steps=None):
+def simulate_daily(
+    model_params, n_paths, days, steps_per_day=1, seed=42, fine_steps=None, *, include_variance=False
+):
     """Возвращает по дням (r_RUB, r_USD, S, D), включая начальную точку.
 
     fine_steps задает общую мелкую сетку шума для парных экспериментов.
     Внутри дня ставки, курс и дисконт обновляются на каждом подшаге.
+    include_variance добавляет дисперсию, используемую моделью Хестона.
     """
     fine_steps = steps_per_day if fine_steps is None else fine_steps
     for number in (n_paths, days, steps_per_day, fine_steps):
@@ -85,7 +88,13 @@ def simulate_daily(model_params, n_paths, days, steps_per_day=1, seed=42, fine_s
         shifts = iter(hw_shifts(p, days * steps_per_day, dt))
         x = np.zeros(n_paths)
         rub = x + next(shifts)
-    yield rub, usd, spot, np.exp(-integral)
+    def snapshot():
+        daily = rub, usd, spot, np.exp(-integral)
+        if model == "Heston" and include_variance:
+            return (*daily, np.maximum(v, 0))
+        return daily
+
+    yield snapshot()
     for _ in range(days):
         for _ in range(steps_per_day):
             normals = rng.standard_normal((group, n_paths, 3))
@@ -111,7 +120,7 @@ def simulate_daily(model_params, n_paths, days, steps_per_day=1, seed=42, fine_s
             else:
                 usd_state = cir_step(usd_state, usd, p["usd"], dt, dw[:, 1])
                 usd = np.maximum(usd_state, 0)
-        yield rub, usd, spot, np.exp(-integral)
+        yield snapshot()
 
 
 def demo_params():

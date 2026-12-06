@@ -19,6 +19,8 @@ def path_values(
     steps_per_day=1,
     fine_steps=None,
     weekdays_only=False,
+    *,
+    observe=None,
 ):
     lower = -np.inf if lower_bound is None else lower_bound
     upper = np.inf if upper_bound is None else upper_bound
@@ -36,14 +38,19 @@ def path_values(
     if model_params.get("as_of", start.isoformat()) != start.isoformat():
         raise ValueError("Дата исторической калибровки должна совпадать с началом сделки.")
     paths = simulate_daily(model_params, n_paths, days, steps_per_day, seed, fine_steps)
-    next(paths)  # День заключения не входит в число фиксаций.
     # weekdays_only=True: фиксации только по будним дням (выходные не считаются).
     observed = [not weekdays_only or (start + timedelta(days=k)).weekday() < 5 for k in range(1, days + 1)]
     fixings = sum(observed)
     if fixings == 0:
         raise ValueError("В периоде нет дат фиксации.")
     hits = np.zeros(n_paths, dtype=int)
-    for watch, (_, _, spot, discount) in zip(observed, paths):
+    initial = next(paths)  # День заключения не входит в число фиксаций.
+    if observe is not None:
+        observe(0, initial)
+    for day, (watch, state) in enumerate(zip(observed, paths), 1):
+        _, _, spot, discount = state
+        if observe is not None:
+            observe(day, state)
         if watch:
             hits += (lower <= spot) & (spot <= upper)
     payoff = nominal * (hits / fixings)

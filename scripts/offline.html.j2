@@ -1,0 +1,12 @@
+{% extends 'lab/index.html.j2' %}
+{% block html_head_js_requirejs %}{% endblock %}
+{% block jupyter_widgets %}{% endblock %}
+{% block html_head_js_mathjax %}{% endblock %}
+{% block html_head_js_mermaidjs %}{% endblock %}
+{% block html_head_css %}
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:">
+<style>
+body { max-width: 1120px; margin: 0 auto; }
+math[display="block"] { margin: 1em 0; overflow-x: auto; }
+</style>
+{% endblock %}
