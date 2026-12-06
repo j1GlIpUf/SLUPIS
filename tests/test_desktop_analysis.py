@@ -30,6 +30,7 @@ def history():
 def test_notebook_prices_and_paired_differences(history):
     settings = Settings()
     expected = pd.read_csv(ROOT / "results" / "historical" / "models.csv").set_index("model")
+    assert history.cases["Heston"]["variance"]["v0"] == history.cases["Heston"]["fx_vol"] ** 2
     prices, differences = comparison(ignore_progress, settings, history.cases)
     assert len(differences) == 10
     for name, result in prices.items():

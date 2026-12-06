@@ -4,7 +4,7 @@ import logging
 from copy import deepcopy
 from functools import partial
 
-from PySide6.QtCore import QThread, QTimer, Signal, Slot
+from PySide6.QtCore import QLibraryInfo, QLocale, QThread, QTimer, QTranslator, Signal, Slot
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QComboBox, QFrame, QHBoxLayout, QMainWindow,
     QProgressBar, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
@@ -286,7 +286,11 @@ class Terminal(QMainWindow):
     @Slot(object)
     def receive(self, data):
         self.message.setText("Расчёт завершён.")
-        self.receiver(data)
+        try:
+            self.receiver(data)
+        except Exception:
+            logging.exception("Ошибка отображения результатов")
+            self.fail("Не удалось отобразить результаты. Повторите расчёт или перезапустите приложение.")
 
     @Slot()
     def done(self):
@@ -305,7 +309,12 @@ class Terminal(QMainWindow):
 
 
 def application(args):
+    locale = QLocale("ru_RU")
+    QLocale.setDefault(locale)
     app = QApplication(args)
+    translator = QTranslator(app)
+    if translator.load(locale, "qtbase", "_", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+        app.installTranslator(translator)
     app.setApplicationName("SLUPIS")
     app.setStyle("Fusion")
     return app

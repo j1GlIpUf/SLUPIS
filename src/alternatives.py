@@ -47,10 +47,11 @@ def calibrated_models(panel, base, *, heston_diagnostics=None):
         raise ValueError("Дата кривой не совпадает с датой оценки")
     result["Hull-White"]["curve"] = (row.years, np.log1p(row.yield_pct / 100), 1)
     result["Heston"] = dict(
-        base, model="Heston", variance={"theta": base["fx_vol"] ** 2, "kappa": 4.0, "sigma": 0.20, "rho": 0.35}
+        base, model="Heston",
+        variance={"theta": base["fx_vol"] ** 2, "kappa": 4.0, "sigma": 0.20, "rho": 0.35, "v0": base["fx_vol"] ** 2},
     )
     if heston_diagnostics is None:
-        variance, diagnostics = fit_heston(dict(result["Heston"]["variance"], v0=base["fx_vol"] ** 2))
+        variance, diagnostics = fit_heston(result["Heston"]["variance"])
     else:
         diagnostics = heston_diagnostics
         rows = diagnostics["heston_parameters"].set_index("model")

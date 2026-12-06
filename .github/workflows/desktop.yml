@@ -55,8 +55,10 @@ jobs:
           test "$(uname -m)" = arm64
           file dist/desktop/SLUPIS.app/Contents/MacOS/SLUPIS
           mkdir -p dist/artifacts
-          QT_QPA_PLATFORM=offscreen dist/desktop/SLUPIS.app/Contents/MacOS/SLUPIS --smoke-test "$PWD/dist/smoke.json"
-          cat dist/smoke.json
+          code=0
+          QT_QPA_PLATFORM=offscreen dist/desktop/SLUPIS.app/Contents/MacOS/SLUPIS --smoke-test "$PWD/dist/smoke.json" || code=$?
+          if test -f dist/smoke.json; then cat dist/smoke.json; fi
+          test "$code" -eq 0
           python -c 'import json; r=json.load(open("dist/smoke.json")); assert r["ok"] and r["frozen"]'
           ditto -c -k --sequesterRsrc --keepParent dist/desktop/SLUPIS.app dist/artifacts/SLUPIS-macOS-arm64.zip
       - uses: actions/upload-artifact@v4

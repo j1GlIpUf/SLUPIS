@@ -7,7 +7,7 @@ import pyqtgraph as pg
 from PySide6.QtCore import QLocale, Qt
 from PySide6.QtWidgets import (
     QAbstractItemView, QDoubleSpinBox, QFrame, QHeaderView, QLabel, QScrollArea,
-    QSizePolicy, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+    QMenu, QSizePolicy, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 COLORS = ("#387dea", "#16a38d", "#bc7f28", "#ae65d4")
@@ -98,7 +98,10 @@ class CalendarAxis(pg.DateAxisItem):
 class Chart(pg.PlotWidget):
     def __init__(self, theme, title, unit, *, dates=False, ticks=None, x_label=None):
         axes = {"bottom": CalendarAxis(orientation="bottom", utcOffset=0)} if dates else None
-        super().__init__(axisItems=axes)
+        super().__init__(axisItems=axes, enableMenu=False)
+        self.getPlotItem().hideButtons()
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.customContextMenuRequested.connect(self.open_menu)
         self.setMinimumHeight(175)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.showGrid(x=True, y=True, alpha=0.23)
@@ -109,6 +112,14 @@ class Chart(pg.PlotWidget):
         if ticks:
             self.getAxis("bottom").setTicks([ticks])
         self.apply_theme(theme)
+
+    def open_menu(self, point):
+        view = self.getViewBox()
+        menu = QMenu(self)
+        menu.addAction("Сбросить масштаб", lambda: view.autoRange())
+        menu.addAction("Перемещать график", lambda: view.setMouseMode(pg.ViewBox.PanMode))
+        menu.addAction("Выделять область", lambda: view.setMouseMode(pg.ViewBox.RectMode))
+        menu.exec(self.viewport().mapToGlobal(point))
 
     def apply_theme(self, theme):
         _, surface, _, line, primary, muted, _, _ = THEMES[theme]
