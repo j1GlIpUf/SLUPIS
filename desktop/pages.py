@@ -20,7 +20,7 @@ PARAMETERS = {
     "theta": ("θ", "Долгосрочный уровень ставки. К нему тяготеет средняя траектория."),
     "sigma": ("σ", "Амплитуда случайных колебаний ставки. В CIR умножается на √r, в гауссовских моделях постоянна."),
     "spot": ("Курс S₀, ₽/$", "Начальный курс USD/RUB. Влияет на попадание курса в коридор."),
-    "fx_vol": ("Волатильность σFX", "Постоянная годовая волатильность курса, в долях (0,13 = 13%)."),
+    "fx_vol": ("σFX · курс", "Постоянная годовая волатильность курса, в долях (0,13 = 13%)."),
 }
 VARIANCE = {
     "v0": ("v₀", "Начальная годовая дисперсия курса. √v₀ задаёт начальную волатильность."),
@@ -160,7 +160,9 @@ class Valuation(QWidget):
         reset.clicked.connect(self.reset)
         form_layout.addWidget(reset)
         form_layout.addStretch()
-        layout.addWidget(scroll(panel))
+        settings_area = scroll(panel)
+        settings_area.setFixedWidth(313)
+        layout.addWidget(settings_area)
         result = QVBoxLayout()
         metric_grid = QGridLayout()
         self.values = []
@@ -236,10 +238,12 @@ class Simulation(QWidget):
         panel.setFixedWidth(315)
         contents.addWidget(text_label("Параметры СДУ", "section"))
         contents.addWidget(text_label("Нажмите «?» рядом с параметром. Ставки и волатильности заданы в долях."))
+        contents.addWidget(action("Симулировать траектории", self.window.run_simulation))
+        feller = text_label("", "warning")
+        contents.addWidget(feller)
         form = QFormLayout()
         form.setVerticalSpacing(6)
         contents.addLayout(form)
-        feller = text_label("", "warning")
         correlation_status = text_label("", "warning")
         for field in model_fields(model):
             title, description = field_info(field)
@@ -277,9 +281,7 @@ class Simulation(QWidget):
             entry.valueChanged.connect(partial(self.change, params, ("corr", i, j), model, feller, correlation_status))
         contents.addLayout(corr_form)
         contents.addWidget(correlation_status)
-        contents.addWidget(feller)
         self.update_checks(params, model, feller, correlation_status)
-        contents.addWidget(action("Симулировать траектории", self.window.run_simulation))
         contents.addStretch(1)
         area = scroll(panel)
         area.setFixedWidth(335)

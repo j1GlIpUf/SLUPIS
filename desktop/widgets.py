@@ -154,7 +154,7 @@ def stylesheet(theme):
     QWidget {{ background: {bg}; color: {primary}; font-size: 13px; }}
     QFrame#card, QFrame#sidebar, QFrame#toolbar {{ background: {surface}; border: 1px solid {line}; border-radius: 9px; }}
     QFrame#sidebar {{ border-radius: 0; }}
-    QFrame#card QWidget, QFrame#sidebar QLabel, QFrame#toolbar QLabel, QTabWidget QWidget {{ background: transparent; }}
+    QFrame#card QLabel, QFrame#sidebar QLabel, QFrame#toolbar QLabel, QTabWidget QWidget {{ background: transparent; }}
     QLabel#brand {{ font-size: 27px; font-weight: 760; color: {accent}; }}
     QLabel#heading {{ font-size: 27px; font-weight: 680; }}
     QLabel#section {{ font-size: 15px; font-weight: 670; }}
@@ -171,6 +171,9 @@ def stylesheet(theme):
     QLineEdit:focus, QAbstractSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus {{ border-color: {accent}; }}
     QAbstractSpinBox:disabled, QComboBox:disabled, QPlainTextEdit:disabled {{ color: {muted}; }}
     QComboBox QAbstractItemView, QCalendarWidget QWidget {{ background: {surface}; }}
+    QCheckBox {{ background: transparent; spacing: 5px; }}
+    QCheckBox::indicator {{ width: 14px; height: 14px; border: 1px solid {muted}; border-radius: 3px; background: {surface}; }}
+    QCheckBox::indicator:checked {{ width: 8px; height: 8px; border: 4px solid {accent}; background: {primary}; }}
     QPushButton {{ background: {surface}; border: 1px solid {line}; border-radius: 6px; padding: 7px 11px; }}
     QPushButton:hover {{ background: {hover}; border-color: {accent}; }}
     QPushButton:focus {{ border-color: {accent}; }}
